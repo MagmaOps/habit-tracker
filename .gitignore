@@ -1,0 +1,15 @@
+# Personal data: never commit
+data_notes.csv
+*.csv
+data/
+
+# Local config
+.env
+.env.*
+!.env.example
+
+# Build and dependencies
+node_modules/
+dist/
+coverage/
+*.log
