@@ -77,7 +77,7 @@ export const RULES: Record<string, Rule> = {
 };
 
 /** Bed times earlier than this count towards the sleep target. */
-export const SLEEP_TARGET_BEFORE = "01:00";
+export const SLEEP_TARGET_BEFORE = "02:00";
 
 /**
  * A day hits its target when at least `min` of the habits are at their best: a Good meal,
@@ -96,7 +96,7 @@ export const DAILY_TARGETS = [
     xp: 5,
     label: "4 of 5 taken",
   },
-  { id: "sleep", skill: "sleep", habits: ["bedtime"], min: 1, xp: 5, label: "in bed before 01:00" },
+  { id: "sleep", skill: "sleep", habits: ["bedtime"], min: 1, xp: 5, label: "in bed before 02:00" },
 ] as const;
 
 export type DailyTarget = (typeof DAILY_TARGETS)[number];

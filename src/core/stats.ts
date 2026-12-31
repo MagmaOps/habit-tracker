@@ -2,7 +2,7 @@
 import { addDays, type IsoDate } from "./dates.js";
 import { type Habit, HABITS } from "./habits.js";
 import { LATE, type Padel, type Value } from "./values.js";
-import { bedtimeBand, type DayLog, type Log } from "./xp.js";
+import { bedtimeBand, type DayLog, type Log, onTarget } from "./xp.js";
 import { RULES } from "./xp.config.js";
 
 /** How a habit's values over a period are summed up: a share of logged days, a count, minutes, or an average. */
@@ -34,7 +34,7 @@ function dayScore(habit: Habit, v: Value): number {
     case "yesno":
       return v === true ? 1 : 0;
     case "bedtime":
-      return v !== LATE && bedtimeBand(v as string).xp > 0 ? 1 : 0; // before 01:00
+      return onTarget(habit.id, v) ? 1 : 0; // the sleep target
     case "gym":
       return typeof v === "number" && v > 0 ? 1 : 0; // a session, whatever its score; 0 is "No"
     case "padel": {
