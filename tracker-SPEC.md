@@ -17,17 +17,19 @@ All items once marked "(assumed)" were confirmed or changed on 2026-12-29. See "
 | Padel XP cap | None. |
 | Skill XP floor | Clamped at 0 while replaying the log day by day. |
 | Blank cells | Only logged entries count. A blank cell never earns or costs XP, even on a partly logged day, so days can be filled in later. Weekly targets are still judged in full. |
-| Bed time "Late" | A night can be logged as just "Late" with no time. Shown red, -5 XP. |
+| Bed time "Late" | A night can be logged as just "Late" with no time. Shown red, -10 XP. |
 | Reading target | 120 minutes a week instead of 3 sessions. -5 per started 30 minutes short. |
-| Bed time colours | 01:00-01:59 orange, 02:00 or later red (changed 2026-12-30). XP unchanged. |
+| Bed time colours | 01:00-01:59 orange, 02:00 or later red (changed 2026-12-30). |
 | Daily targets | Nutrition 2 of 3 meals Good, Self-care 2 of 3, Supplements 4 of 5, Sleep in bed before 01:00. Shown as a count in the group header and as days met in the "This week" panel. +5 XP to the skill for each day a target is met; missing one costs nothing extra. Switched on 2026-12-30. |
+| XP values | Retuned by the owner on 2026-12-30, see "XP". The app applies them to all days since launch. |
 | Day off | No day-off button. Skills may slide during trips. Any past day can be edited without limit, including padel activities. |
 | Imported history | Earns no XP. Used for reports only. All skills start at level 1 on launch day. |
 | Bed time date | Stored on the day you woke up, like sleep trackers (night of 15 to 16 Nov = 16 Nov). In the sheet a bed time sits on the evening's column, so the importer moves it one day later. Switched on 2026-12-30; existing data migrated, backup in `data/`. |
 | Level curve | Going from level n to n+1 costs `100 + 50*(n-1)` XP. Kept in the XP config. |
 | Peak level | Derived from the log, so correcting an old day can lower it. |
 | Launch day | Monday 2026-12-28 (moved from 2027-01-04 on 2026-12-30), set with `LAUNCH_DATE`. Sheet values on or after it are skipped on import. |
-| Stack | TypeScript. Node 22, Hono, SQLite (better-sqlite3) with Drizzle, React with Vite, ECharts, Vitest. |
+| Stack | TypeScript. Node 22, Hono, PostgreSQL 18 with Drizzle, React with Vite, ECharts, Vitest. |
+| Database | PostgreSQL instead of SQLite (changed 2026-12-31). In the cluster it is a CloudNativePG cluster with 2 instances on different hosts, so losing a host loses no data. A local SQLite volume would have been stuck on one node. Locally: docker compose. Tests: PGlite in memory. Data moved with a JSON dump, verified identical. |
 
 ## Look
 
@@ -76,8 +78,8 @@ A day holds a list of activities, any number of each type. Example: 1 class + 2 
 | before 00:00 | green | +15 |
 | 00:00-00:59 | light green | +8 |
 | 01:00-01:59 | orange | 0 |
-| 02:00 or later | red | -5 |
-| "Late", no time logged | red | -5 |
+| 02:00 or later | red | -10 |
+| "Late", no time logged | red | -10 |
 
 Treat times from 12:00 to 23:59 as before midnight, and 00:00 to 11:59 as after midnight.
 
@@ -87,23 +89,23 @@ Draft numbers. Keep them in one config file so they are easy to tune.
 
 | Habit | Done | Missed |
 |---|---|---|
-| Gym | +40 per session | -20 per session short of the weekly target |
+| Gym | +30 per session | -30 per session short of the weekly target |
 | Padel class | +10 | none |
 | Padel game | +10 | none |
 | Padel tournament | +15 | none |
-| Meal | Good +5, ok +2 | Bad -3 |
-| Self-care item | +5 | -3 |
-| Supplement | +2 | -1 |
-| Cat cleaning | +5 | -3 |
-| Cat water | +5 | -3 per one short of the weekly target |
-| Cat walking | +10 | -3 per one short of the weekly target |
-| Friend call | +10 | -5 per one short of the weekly target |
+| Meal | Good +5, ok +2 | Bad -5 |
+| Self-care item | +5 | -5 |
+| Supplement | +2 | -2 |
+| Cat cleaning | +5 | -10 |
+| Cat water | +5 | -5 per one short of the weekly target |
+| Cat walking | +5 | -5 per one short of the weekly target |
+| Friend call | +5 | -5 per one short of the weekly target |
 | Book reading | +5 per 5 min | -5 per started 30 min short of 120 min a week |
 | Bed time | see table above | see table above |
 | GT | none | none |
 
 - Padel XP is not capped (see "Decisions").
-- Full-day bonus: +10 for all three meals Good, +10 for all self-care, +5 for all supplements.
+- Full-day bonus: +10 for all three meals Good, +5 for all self-care, +5 for all supplements.
 - Daily target: +5 each day a skill hits its target (see "Decisions"). Stacks with the full-day bonus.
 - Habits with a weekly target are judged once, when the week ends (Monday to Sunday), not daily.
 - XP of a skill never goes below 0.
@@ -157,5 +159,6 @@ Check the import against these totals:
 
 - Runs on the owner's home server, fully GitOps with Argo CD. He is a DevOps engineer, so plain, standard manifests are fine.
 - What step 1 should do to make this easy: config from environment variables, one data directory for a volume, a health endpoint, no dependency on outside services.
-- Suggested, not decided: one small container with SQLite, one replica.
-- Decide later: access from outside the home, login, backups, secrets, image registry.
+- Decided 2026-12-31: stateless app with 2 replicas, plus a CloudNativePG Postgres cluster with 2 instances.
+- Decide later: access from outside the home, login, backups, secrets.
+- Prepared 2026-12-30/31: Dockerfile, `k8s/base`, CI workflows in k3s-lab-ci, and `apps/habit-tracker` in k3s-lab. Host: `habits.lab.local`. Image registry: Docker Hub `magmakomer/habit-tracker`, like the other lab apps. See the README.

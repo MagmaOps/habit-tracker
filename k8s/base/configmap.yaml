@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: habit-tracker
+data:
+  PORT: "3000"
+  # First day that earns XP. Must be a Monday.
+  LAUNCH_DATE: "2026-12-28"

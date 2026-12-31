@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
 import { and, eq, gte, lte } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import pg from "pg";
 import type { IsoDate } from "../../core/dates.js";
 import type { Value } from "../../core/values.js";
 import type { DayLog, Log } from "../../core/xp.js";
-import { entries, notes } from "./schema.js";
+import * as schema from "./schema.js";
+
+const { entries, notes } = schema;
 
 /** The project root holds package.json and the drizzle/ migrations, in dev and in dist. */
 function projectRoot(): string {
@@ -21,22 +24,54 @@ function projectRoot(): string {
   return dir;
 }
 
-export type Db = ReturnType<typeof openDb>;
+const migrationsFolder = () => path.join(projectRoot(), "drizzle");
 
-/** Opens (or creates) the database file and applies pending migrations. Pass ":memory:" in tests. */
-export function openDb(file: string) {
-  const sqlite = new Database(file);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  const db = drizzle(sqlite);
-  migrate(db, { migrationsFolder: path.join(projectRoot(), "drizzle") });
-  return Object.assign(db, { close: () => sqlite.close(), ping: () => sqlite.prepare("select 1").get() });
+/** Any number held by this app; makes concurrent pods run migrations one at a time. */
+const MIGRATION_LOCK = 72_616_001;
+
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema> & {
+  close: () => Promise<void>;
+  ping: () => Promise<void>;
+};
+
+/**
+ * Connects to Postgres and applies pending migrations. Pass ":memory:" for an in-process
+ * PGlite database (tests); PGlite is a dev dependency and is only loaded then.
+ */
+export async function openDb(url: string): Promise<Db> {
+  if (url === ":memory:") {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { drizzle: drizzlePglite } = await import("drizzle-orm/pglite");
+    const { migrate: migratePglite } = await import("drizzle-orm/pglite/migrator");
+    const client = new PGlite();
+    const db = drizzlePglite(client, { schema });
+    await migratePglite(db, { migrationsFolder: migrationsFolder() });
+    return Object.assign(db, {
+      close: () => client.close(),
+      ping: async () => void (await client.query("select 1")),
+    }) as unknown as Db;
+  }
+
+  const pool = new pg.Pool({ connectionString: url, max: 5 });
+  const conn = await pool.connect();
+  try {
+    await conn.query("select pg_advisory_lock($1)", [MIGRATION_LOCK]);
+    await migrate(drizzle(conn), { migrationsFolder: migrationsFolder() });
+  } finally {
+    await conn.query("select pg_advisory_unlock($1)", [MIGRATION_LOCK]).catch(() => {});
+    conn.release();
+  }
+  const db = drizzle(pool, { schema });
+  return Object.assign(db, {
+    close: () => pool.end(),
+    ping: async () => void (await pool.query("select 1")),
+  }) as unknown as Db;
 }
 
-export function readLog(db: Db, range?: { from: IsoDate; to: IsoDate }): Map<IsoDate, DayLog> {
+export async function readLog(db: Db, range?: { from: IsoDate; to: IsoDate }): Promise<Map<IsoDate, DayLog>> {
   const rows = range
-    ? db.select().from(entries).where(and(gte(entries.date, range.from), lte(entries.date, range.to))).all()
-    : db.select().from(entries).all();
+    ? await db.select().from(entries).where(and(gte(entries.date, range.from), lte(entries.date, range.to)))
+    : await db.select().from(entries);
   const log = new Map<IsoDate, Record<string, Value>>();
   for (const r of rows) {
     const day = log.get(r.date) ?? {};
@@ -47,52 +82,66 @@ export function readLog(db: Db, range?: { from: IsoDate; to: IsoDate }): Map<Iso
 }
 
 /** Sets a value, or clears it when value is null. */
-export function writeEntry(db: Db, date: IsoDate, habitId: string, value: Value | null): void {
+export async function writeEntry(db: Db, date: IsoDate, habitId: string, value: Value | null): Promise<void> {
   if (value === null) {
-    db.delete(entries).where(and(eq(entries.date, date), eq(entries.habitId, habitId))).run();
+    await db.delete(entries).where(and(eq(entries.date, date), eq(entries.habitId, habitId)));
     return;
   }
   const updatedAt = new Date().toISOString();
-  db.insert(entries)
+  await db
+    .insert(entries)
     .values({ date, habitId, value, updatedAt })
-    .onConflictDoUpdate({ target: [entries.date, entries.habitId], set: { value, updatedAt } })
-    .run();
+    .onConflictDoUpdate({ target: [entries.date, entries.habitId], set: { value, updatedAt } });
+}
+
+export interface Rows {
+  entries: { date: IsoDate; habitId: string; value: Value; updatedAt?: string }[];
+  notes: { date: IsoDate; text: string }[];
 }
 
 /**
  * Replaces every entry and note in [from, to] with the given ones, in one transaction.
- * Returns how many existing rows were removed first.
+ * Pass no range to replace everything. Returns how many existing rows were removed first.
  */
-export function replaceRange(
+export async function replaceRange(
   db: Db,
-  range: { from: IsoDate; to: IsoDate },
-  rows: { entries: { date: IsoDate; habitId: string; value: Value }[]; notes: { date: IsoDate; text: string }[] },
-): { removedEntries: number; removedNotes: number } {
-  const updatedAt = new Date().toISOString();
-  return db.transaction((tx) => {
-    const removedEntries = tx
+  range: { from: IsoDate; to: IsoDate } | null,
+  rows: Rows,
+): Promise<{ removedEntries: number; removedNotes: number }> {
+  const now = new Date().toISOString();
+  return db.transaction(async (tx) => {
+    const removedEntries = await tx
       .delete(entries)
-      .where(and(gte(entries.date, range.from), lte(entries.date, range.to)))
-      .run().changes;
-    const removedNotes = tx
+      .where(range ? and(gte(entries.date, range.from), lte(entries.date, range.to)) : undefined)
+      .returning({ date: entries.date });
+    const removedNotes = await tx
       .delete(notes)
-      .where(and(gte(notes.date, range.from), lte(notes.date, range.to)))
-      .run().changes;
-    for (const e of rows.entries) tx.insert(entries).values({ ...e, updatedAt }).run();
-    for (const n of rows.notes) tx.insert(notes).values(n).run();
-    return { removedEntries, removedNotes };
+      .where(range ? and(gte(notes.date, range.from), lte(notes.date, range.to)) : undefined)
+      .returning({ date: notes.date });
+    // Batches keep each statement well under Postgres' parameter limit.
+    const all = rows.entries.map((e) => ({ ...e, updatedAt: e.updatedAt ?? now }));
+    for (let i = 0; i < all.length; i += 500) await tx.insert(entries).values(all.slice(i, i + 500));
+    if (rows.notes.length) await tx.insert(notes).values(rows.notes);
+    return { removedEntries: removedEntries.length, removedNotes: removedNotes.length };
   });
 }
 
-export function readNotes(db: Db, range: { from: IsoDate; to: IsoDate }): Record<IsoDate, string> {
-  const rows = db.select().from(notes).where(and(gte(notes.date, range.from), lte(notes.date, range.to))).all();
+/** Everything in the database, for backups and moving between databases. */
+export async function readAll(db: Db): Promise<Required<Rows>> {
+  const e = await db.select().from(entries).orderBy(entries.date, entries.habitId);
+  const n = await db.select().from(notes).orderBy(notes.date);
+  return { entries: e.map((r) => ({ ...r, value: r.value as Value })), notes: n };
+}
+
+export async function readNotes(db: Db, range: { from: IsoDate; to: IsoDate }): Promise<Record<IsoDate, string>> {
+  const rows = await db.select().from(notes).where(and(gte(notes.date, range.from), lte(notes.date, range.to)));
   return Object.fromEntries(rows.map((r) => [r.date, r.text]));
 }
 
-export function writeNote(db: Db, date: IsoDate, text: string): void {
+export async function writeNote(db: Db, date: IsoDate, text: string): Promise<void> {
   if (!text.trim()) {
-    db.delete(notes).where(eq(notes.date, date)).run();
+    await db.delete(notes).where(eq(notes.date, date));
     return;
   }
-  db.insert(notes).values({ date, text }).onConflictDoUpdate({ target: notes.date, set: { text } }).run();
+  await db.insert(notes).values({ date, text }).onConflictDoUpdate({ target: notes.date, set: { text } });
 }

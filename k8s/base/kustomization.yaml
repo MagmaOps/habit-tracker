@@ -1,0 +1,27 @@
+# k8s/base/kustomization.yaml
+#
+# Environment-agnostic base, pulled in by the cluster repo (k3s-lab) as a remote
+# resource. The cluster repo sets the ingress host, pins the image and adds its patches.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - configmap.yaml
+  # HA Postgres (CloudNativePG); generates the habit-tracker-db-app Secret.
+  - postgres-cluster.yaml
+  - deployment.yaml
+  - pdb.yaml
+  - service.yaml
+  - ingress.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: habit-tracker
+    includeSelectors: false
+
+# newTag is the release version: CI publishes the image under this tag on merge to main.
+# Bump it for every release; an existing tag is never overwritten.
+images:
+  - name: habit-tracker
+    newName: magmakomer/habit-tracker
+    newTag: 0.1.0

@@ -1,10 +1,11 @@
-import path from "node:path";
-
 export interface Config {
   port: number;
-  dataDir: string;
+  databaseUrl: string;
   launchDate: string;
 }
+
+/** The Postgres from docker-compose.yml, used when DATABASE_URL is not set outside production. */
+export const LOCAL_DATABASE_URL = "postgres://habits:habits@localhost:5434/habits";
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.PORT ?? 3000);
@@ -17,5 +18,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.getUTCDay() !== 1) throw new Error(`LAUNCH_DATE must be a Monday, got ${launchDate}`);
 
-  return { port, dataDir: path.resolve(env.DATA_DIR ?? "./data"), launchDate };
+  const databaseUrl = env.DATABASE_URL ?? (env.NODE_ENV === "production" ? "" : LOCAL_DATABASE_URL);
+  if (!databaseUrl) throw new Error("DATABASE_URL must be set in production");
+
+  return { port, databaseUrl, launchDate };
 }

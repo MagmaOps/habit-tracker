@@ -13,9 +13,9 @@ const isDate = (s: string | undefined): s is IsoDate =>
 export function createApp(db: Db, config: Config) {
   const app = new Hono();
 
-  app.get("/healthz", (c) => {
+  app.get("/healthz", async (c) => {
     try {
-      db.ping();
+      await db.ping();
       return c.json({ status: "ok" });
     } catch (err) {
       return c.json({ status: "error", error: String(err) }, 503);
@@ -28,18 +28,19 @@ export function createApp(db: Db, config: Config) {
     c.json({ habits: HABITS, skills: SKILL_NAMES, rules: RULES, launchDate: config.launchDate }),
   );
 
-  api.get("/log", (c) => {
+  api.get("/log", async (c) => {
     const from = c.req.query("from");
     const to = c.req.query("to");
     if (!isDate(from) || !isDate(to) || from > to) return c.json({ error: "from and to must be dates, from <= to" }, 400);
-    return c.json({ entries: Object.fromEntries(readLog(db, { from, to })), notes: readNotes(db, { from, to }) });
+    const [log, notes] = await Promise.all([readLog(db, { from, to }), readNotes(db, { from, to })]);
+    return c.json({ entries: Object.fromEntries(log), notes });
   });
 
   /** Skills and levels rebuilt from the whole log, plus this week's progress on weekly targets. */
-  api.get("/state", (c) => {
+  api.get("/state", async (c) => {
     const today = c.req.query("today");
     if (!isDate(today)) return c.json({ error: "today must be a date" }, 400);
-    const log = readLog(db);
+    const log = await readLog(db);
     const { skills, overall, series } = replay(log, { launchDate: config.launchDate, today });
     // Net XP gained per skill per month, from the end-of-day totals.
     const monthlyXp: { month: string; xp: Record<string, number> }[] = [];
@@ -70,12 +71,12 @@ export function createApp(db: Db, config: Config) {
     const body = await c.req.json<{ value: unknown }>().catch(() => null);
     if (!body || !("value" in body)) return c.json({ error: 'body must be {"value": ...}' }, 400);
     if (body.value === null) {
-      writeEntry(db, date, habitId, null);
+      await writeEntry(db, date, habitId, null);
       return c.json({ value: null });
     }
     const checked = validateValue(habit.kind, body.value);
     if (!checked.ok) return c.json({ error: checked.error }, 400);
-    writeEntry(db, date, habitId, checked.value);
+    await writeEntry(db, date, habitId, checked.value);
     return c.json({ value: checked.value });
   });
 
@@ -84,7 +85,7 @@ export function createApp(db: Db, config: Config) {
     if (!isDate(date)) return c.json({ error: "bad date" }, 400);
     const body = await c.req.json<{ text: unknown }>().catch(() => null);
     if (typeof body?.text !== "string") return c.json({ error: 'body must be {"text": "..."}' }, 400);
-    writeNote(db, date, body.text);
+    await writeNote(db, date, body.text);
     return c.json({ text: body.text.trim() ? body.text : "" });
   });
 

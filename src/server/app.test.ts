@@ -5,8 +5,8 @@ import { type Db, openDb } from "./db/index.js";
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
-beforeEach(() => {
-  db = openDb(":memory:");
+beforeEach(async () => {
+  db = await openDb(":memory:");
   app = createApp(db, loadConfig({ LAUNCH_DATE: "2027-01-04" }));
 });
 afterEach(() => db.close());
@@ -56,16 +56,16 @@ describe("api", () => {
       overall: { xp: number };
       week: { habitId: string; done: number }[];
     };
-    expect(state.skills.athlete?.xp).toBe(40);
+    expect(state.skills.athlete?.xp).toBe(30);
     expect(state.skills.nutrition?.xp).toBe(5);
-    expect(state.overall.xp).toBe(45);
+    expect(state.overall.xp).toBe(35);
     expect(state.week.find((w) => w.habitId === "gym")?.done).toBe(1);
     expect((state as unknown as { daily: { id: string; met: number; judged: number }[] }).daily.find((d) => d.id === "nutrition")).toMatchObject({
       met: 0,
       judged: 1,
     });
     expect((state as unknown as { monthlyXp: unknown }).monthlyXp).toEqual([
-      { month: "2027-01", xp: { nutrition: 5, athlete: 40, selfcare: 0, supplements: 0, cats: 0, mind: 0, social: 0, sleep: 0 } },
+      { month: "2027-01", xp: { nutrition: 5, athlete: 30, selfcare: 0, supplements: 0, cats: 0, mind: 0, social: 0, sleep: 0 } },
     ]);
     const feb = (await (await app.request("/api/state?today=2027-02-02")).json()) as { monthlyXp: { month: string }[] };
     expect(feb.monthlyXp.map((m) => m.month)).toEqual(["2027-01", "2027-02"]);

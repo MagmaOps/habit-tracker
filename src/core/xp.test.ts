@@ -36,9 +36,9 @@ describe("bedtimeBand", () => {
     ["00:59", 8],
     ["01:00", 0],
     ["01:59", 0],
-    ["02:00", -5],
-    ["04:10", -5],
-    ["11:59", -5],
+    ["02:00", -10],
+    ["04:10", -10],
+    ["11:59", -10],
   ])("%s gives %i XP", (time, xp) => {
     expect(bedtimeBand(time).xp).toBe(xp);
   });
@@ -50,15 +50,15 @@ describe("bedtimeBand", () => {
   });
 
   it("scores a night logged as Late in red", () => {
-    expect(bedtimeBand(LATE)).toMatchObject({ xp: -5, colour: "red", label: "Late (no time)" });
-    expect(dayXp({ bedtime: LATE }).sleep).toBe(-5);
+    expect(bedtimeBand(LATE)).toMatchObject({ xp: -10, colour: "red", label: "Late (no time)" });
+    expect(dayXp({ bedtime: LATE }).sleep).toBe(-10);
   });
 });
 
 describe("dayXp", () => {
   it("scores meals, the all-good bonus and the daily target", () => {
-    expect(dayXp({ breakfast: "good", lunch: "ok", dinner: "bad" }).nutrition).toBe(5 + 2 - 3);
-    expect(dayXp({ breakfast: "good", lunch: "good", dinner: "bad" }).nutrition).toBe(10 - 3 + 5);
+    expect(dayXp({ breakfast: "good", lunch: "ok", dinner: "bad" }).nutrition).toBe(5 + 2 - 5);
+    expect(dayXp({ breakfast: "good", lunch: "good", dinner: "bad" }).nutrition).toBe(10 - 5 + 5);
     expect(dayXp({ breakfast: "good", lunch: "good", dinner: "good" }).nutrition).toBe(15 + 10 + 5);
   });
 
@@ -68,12 +68,12 @@ describe("dayXp", () => {
   });
 
   it("gives self-care and supplement bonuses only when every item is done, targets when enough are", () => {
-    expect(dayXp({ tooth_morning: true, tooth_evening: true, face_evening: true }).selfcare).toBe(15 + 10 + 5);
-    expect(dayXp({ tooth_morning: true, tooth_evening: true, face_evening: false }).selfcare).toBe(10 - 3 + 5);
-    expect(dayXp({ tooth_morning: true, tooth_evening: false, face_evening: false }).selfcare).toBe(5 - 6);
+    expect(dayXp({ tooth_morning: true, tooth_evening: true, face_evening: true }).selfcare).toBe(15 + 5 + 5);
+    expect(dayXp({ tooth_morning: true, tooth_evening: true, face_evening: false }).selfcare).toBe(10 - 5 + 5);
+    expect(dayXp({ tooth_morning: true, tooth_evening: false, face_evening: false }).selfcare).toBe(5 - 10);
     const all = { omega3: true, d3: true, creatine: true, magnesium: true, melatonin: true };
     expect(dayXp(all).supplements).toBe(10 + 5 + 5);
-    expect(dayXp({ ...all, d3: false }).supplements).toBe(8 - 1 + 5);
+    expect(dayXp({ ...all, d3: false }).supplements).toBe(8 - 2 + 5);
   });
 
   it("treats blank entries as no penalty", () => {
@@ -87,7 +87,7 @@ describe("dayXp", () => {
   });
 
   it("gives gym and weekly habits their done XP right away, and no daily penalty for No", () => {
-    expect(dayXp({ gym: 4 }).athlete).toBe(40);
+    expect(dayXp({ gym: 4 }).athlete).toBe(30);
     expect(dayXp({ gym: 0 }).athlete).toBe(0); // gym logged as No
     expect(dayXp({ padel: { class: 0, game: 0, tournament: 0 } }).athlete).toBe(0);
     expect(dayXp({ friend_call: false }).social).toBe(0);
@@ -103,11 +103,11 @@ describe("weekPenalty", () => {
   it("costs XP per session short of the target", () => {
     const week: DayLog[] = [{ gym: 3 }, { book: 10 }, { book: 0 }, { friend_call: true }, {}, {}, {}];
     const pen = weekPenalty(week);
-    expect(pen.athlete).toBe(-20); // 1 of 2 gym
-    expect(weekPenalty([{ gym: 3 }, { gym: 0 }]).athlete).toBe(-20); // a No is not a session
+    expect(pen.athlete).toBe(-30); // 1 of 2 gym
+    expect(weekPenalty([{ gym: 3 }, { gym: 0 }]).athlete).toBe(-30); // a No is not a session
     expect(pen.mind).toBe(-20); // 10 of 120 min: 110 short = 4 started steps of 30
     expect(pen.social).toBe(-15); // 1 of 4 calls
-    expect(pen.cats).toBe(-2 * 3 - 3 * 3); // water 0/2, walking 0/3
+    expect(pen.cats).toBe(-2 * 5 - 3 * 5); // water 0/2, walking 0/3
   });
 
   it("judges reading by total minutes, however they are spread", () => {
@@ -176,7 +176,7 @@ describe("replay", () => {
     const log = new Map<string, DayLog>();
     expect(replay(log, { launchDate: LAUNCH, today: SUNDAY }).skills.social.xp).toBe(0);
     const log2 = new Map<string, DayLog>([[LAUNCH, { friend_call: true }]]);
-    expect(replay(log2, { launchDate: LAUNCH, today: SUNDAY }).skills.social.xp).toBe(10);
+    expect(replay(log2, { launchDate: LAUNCH, today: SUNDAY }).skills.social.xp).toBe(5);
     // Monday after: 1 of 4 calls costs 3 * -5, clamped at 0.
     expect(replay(log2, { launchDate: LAUNCH, today: addDays(SUNDAY, 1) }).skills.social.xp).toBe(0);
   });
@@ -193,17 +193,17 @@ describe("replay", () => {
 
   it("keeps the peak level when XP drops, and an old edit changes everything after it", () => {
     const log = targetsMet();
-    log.set(addDays(LAUNCH, 4), { padel: { class: 2, game: 5, tournament: 0 } }); // +70 athlete -> 150
+    log.set(addDays(LAUNCH, 4), { padel: { class: 2, game: 10, tournament: 0 } }); // +120 athlete -> 180
     const week2 = addDays(LAUNCH, 7);
     const today = addDays(week2, 7); // the Monday after week 2, which had no gym
     const r = replay(log, { launchDate: LAUNCH, today });
-    expect(r.skills.athlete.xp).toBe(150 - 40);
+    expect(r.skills.athlete.xp).toBe(180 - 60);
     expect(r.skills.athlete.level).toBe(2);
     expect(r.skills.athlete.peakLevel).toBe(2);
 
-    log.set(addDays(LAUNCH, 5), { padel: { class: 0, game: 10, tournament: 0 } }); // +100 -> 250, level 3
+    log.set(addDays(LAUNCH, 5), { padel: { class: 0, game: 10, tournament: 0 } }); // +100 -> 280, level 3
     const r2 = replay(log, { launchDate: LAUNCH, today });
-    expect(r2.skills.athlete.xp).toBe(210);
+    expect(r2.skills.athlete.xp).toBe(220);
     expect(r2.skills.athlete.level).toBe(2);
     expect(r2.skills.athlete.peakLevel).toBe(3);
   });
@@ -211,6 +211,6 @@ describe("replay", () => {
   it("adds skills into the overall level", () => {
     const log = new Map<string, DayLog>([[LAUNCH, { breakfast: "good", gym: 5, friend_call: true }]]);
     const r = replay(log, { launchDate: LAUNCH, today: LAUNCH });
-    expect(r.overall.xp).toBe(5 + 40 + 10);
+    expect(r.overall.xp).toBe(5 + 30 + 5);
   });
 });
