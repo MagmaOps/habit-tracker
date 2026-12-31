@@ -62,9 +62,10 @@ describe("dayXp", () => {
     expect(dayXp({ breakfast: "good", lunch: "good", dinner: "good" }).nutrition).toBe(15 + 10 + 5);
   });
 
-  it("gives the sleep target only for a bed time before 01:00", () => {
+  it("gives the sleep target only for a bed time before 02:00", () => {
     expect(dayXp({ bedtime: "00:30" }).sleep).toBe(8 + 5);
-    expect(dayXp({ bedtime: "01:10" }).sleep).toBe(0);
+    expect(dayXp({ bedtime: "01:10" }).sleep).toBe(0 + 5);
+    expect(dayXp({ bedtime: "02:10" }).sleep).toBe(-10);
   });
 
   it("gives self-care and supplement bonuses only when every item is done, targets when enough are", () => {
@@ -133,9 +134,9 @@ describe("daily targets", () => {
     expect(dailyTargetStatus({ tooth_morning: true, face_evening: true }, target("selfcare")).met).toBe(true);
   });
 
-  it("meets sleep before 01:00 only", () => {
-    expect(dailyTargetStatus({ bedtime: "00:59" }, target("sleep")).met).toBe(true);
-    expect(dailyTargetStatus({ bedtime: "01:00" }, target("sleep")).met).toBe(false);
+  it("meets sleep before 02:00 only", () => {
+    expect(dailyTargetStatus({ bedtime: "01:59" }, target("sleep")).met).toBe(true);
+    expect(dailyTargetStatus({ bedtime: "02:00" }, target("sleep")).met).toBe(false);
     expect(dailyTargetStatus({ bedtime: LATE }, target("sleep")).met).toBe(false);
   });
 

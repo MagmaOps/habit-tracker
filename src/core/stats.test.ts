@@ -19,8 +19,8 @@ describe("periodStat", () => {
     expect(periodStat(habit("book"), [{ book: 20 }, { book: 25 }]).value).toBe(45);
   });
 
-  it("rates bed time as the share of nights before 01:00", () => {
-    expect(periodStat(habit("bedtime"), [{ bedtime: "23:30" }, { bedtime: "00:30" }, { bedtime: "01:30" }, { bedtime: "late" }]).value).toBe(0.5);
+  it("rates bed time as the share of nights before 02:00", () => {
+    expect(periodStat(habit("bedtime"), [{ bedtime: "23:30" }, { bedtime: "00:30" }, { bedtime: "01:30" }, { bedtime: "02:10" }, { bedtime: "late" }]).value).toBe(0.6);
   });
 
   it("returns null when nothing is logged", () => {

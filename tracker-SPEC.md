@@ -20,7 +20,7 @@ All items once marked "(assumed)" were confirmed or changed on 2026-12-29. See "
 | Bed time "Late" | A night can be logged as just "Late" with no time. Shown red, -10 XP. |
 | Reading target | 120 minutes a week instead of 3 sessions. -5 per started 30 minutes short. |
 | Bed time colours | 01:00-01:59 orange, 02:00 or later red (changed 2026-12-30). |
-| Daily targets | Nutrition 2 of 3 meals Good, Self-care 2 of 3, Supplements 4 of 5, Sleep in bed before 01:00. Shown as a count in the group header and as days met in the "This week" panel. +5 XP to the skill for each day a target is met; missing one costs nothing extra. Switched on 2026-12-30. |
+| Daily targets | Nutrition 2 of 3 meals Good, Self-care 2 of 3, Supplements 4 of 5, Sleep in bed before 02:00 (was 01:00, changed 2026-12-31). Shown as a count in the group header and as days met in the "This week" panel. +5 XP to the skill for each day a target is met; missing one costs nothing extra. Switched on 2026-12-30. |
 | XP values | Retuned by the owner on 2026-12-30, see "XP". The app applies them to all days since launch. |
 | Day off | No day-off button. Skills may slide during trips. Any past day can be edited without limit, including padel activities. |
 | Imported history | Earns no XP. Used for reports only. All skills start at level 1 on launch day. |
@@ -61,7 +61,7 @@ All items once marked "(assumed)" were confirmed or changed on 2026-12-29. See "
 | Cats | Walking | yes / no | 3x a week |
 | Mind | Book reading | "+5 min" button, adds up | 120 min a week |
 | Social | Friend call | yes / no | 4x a week |
-| Sleep | Bed time | time typed in the morning from a fitness tracker, saved to that day (the day you woke up); or just "Late" | before 01:00 to start |
+| Sleep | Bed time | time typed in the morning from a fitness tracker, saved to that day (the day you woke up); or just "Late" | before 02:00 (was 01:00 to start) |
 | No skill | GT | 1 / 2 / 3, empty = none | none, never affects XP |
 
 ### Padel
