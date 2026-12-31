@@ -1,0 +1,36 @@
+# .github/workflows/release.yml
+#
+# Merging to main validates, then publishes the image to Docker Hub. The image tag is
+# the newTag in k8s/base/kustomization.yaml (no git tags). Only runs when something that
+# ends up in the image changes, so docs-only commits don't republish.
+
+name: Release image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'drizzle/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'vite.config.ts'
+      - 'Dockerfile'
+      - 'k8s/base/kustomization.yaml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    uses: MagmaOps/k3s-lab-ci/.github/workflows/habit-tracker-validate.yaml@main
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
+
+  publish:
+    needs: validate
+    uses: MagmaOps/k3s-lab-ci/.github/workflows/habit-tracker-publish.yaml@main
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
