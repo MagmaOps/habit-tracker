@@ -8,8 +8,7 @@ import { loadConfig } from "./config.js";
 import { openDb } from "./db/index.js";
 
 const config = loadConfig();
-fs.mkdirSync(config.dataDir, { recursive: true });
-const db = openDb(path.join(config.dataDir, "habits.db"));
+const db = await openDb(config.databaseUrl);
 
 const app = createApp(db, config);
 
@@ -21,6 +20,14 @@ if (fs.existsSync(clientDir)) {
   app.get("*", serveStatic({ root, path: "index.html" }));
 }
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`habit-tracker listening on :${info.port}, data in ${config.dataDir}`);
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+  console.log(`habit-tracker listening on :${info.port}`);
 });
+
+// Stop taking requests, let the ones in flight finish, then close the pool.
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, () => {
+    server.close(() => void db.close().then(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
+}

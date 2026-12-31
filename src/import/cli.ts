@@ -1,10 +1,9 @@
 // Usage: npm run import -- <file.csv> [--write]
 // Parses the Google Sheet export and checks it against the spec's totals.
 // Without --write nothing is stored. With --write, and only if every check passes, the sheet's
-// date range (capped at the day before LAUNCH_DATE) is replaced in the database in DATA_DIR.
+// date range (capped at the day before LAUNCH_DATE) is replaced in the database at DATABASE_URL.
 // Sheet values on or after LAUNCH_DATE are skipped, so days logged in the app are never touched.
 import fs from "node:fs";
-import path from "node:path";
 import { addDays } from "../core/dates.js";
 import { HABITS_BY_ID } from "../core/habits.js";
 import { loadConfig } from "../server/config.js";
@@ -76,10 +75,8 @@ const notes = sheet.notes.filter((n) => n.date <= range.to);
 const skipped = sheet.entries.length - entries.length + sheet.notes.length - notes.length;
 if (skipped) console.log(`\nSkipped ${skipped} entries or notes on or after LAUNCH_DATE ${config.launchDate}; those days belong to the app.`);
 
-fs.mkdirSync(config.dataDir, { recursive: true });
-const dbFile = path.join(config.dataDir, "habits.db");
-const db = openDb(dbFile);
-const removed = replaceRange(db, range, { entries, notes });
-db.close();
+const db = await openDb(config.databaseUrl);
+const removed = await replaceRange(db, range, { entries, notes });
+await db.close();
 console.log(`\nWrote ${entries.length} entries and ${notes.length} notes for ${range.from} to ${range.to}`);
-console.log(`into ${dbFile} (replaced ${removed.removedEntries} entries and ${removed.removedNotes} notes already there).`);
+console.log(`(replaced ${removed.removedEntries} entries and ${removed.removedNotes} notes already there).`);

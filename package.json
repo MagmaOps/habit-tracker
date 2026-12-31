@@ -15,18 +15,21 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "import": "tsx src/import/cli.ts"
+    "import": "tsx src/import/cli.ts",
+    "db:dump": "tsx src/server/db/dump-cli.ts dump",
+    "db:load": "tsx src/server/db/dump-cli.ts load"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
-    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "echarts": "^6.1.0",
-    "hono": "^5.0.6"
+    "hono": "^5.0.6",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^9.6.0",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

@@ -1,0 +1,22 @@
+# Local Postgres for development: `docker compose up -d`.
+# Same major version as the cluster (CloudNativePG). Port 5434 to stay clear of TaskMaster's 5432 and 5433.
+# The app's default DATABASE_URL outside production points here (see src/server/config.ts).
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: habits
+      POSTGRES_PASSWORD: habits
+      POSTGRES_DB: habits
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - habits-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U habits -d habits"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  habits-db:

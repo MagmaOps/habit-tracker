@@ -1,0 +1,50 @@
+# PostgreSQL via CloudNativePG (operator installed cluster-wide by the k3s-lab platform).
+#
+# Two instances: a primary and a streaming replica, each with its own volume on a
+# different host. If the primary's host dies, CNPG promotes the replica and the
+# habit-tracker-db-rw Service follows it.
+#
+# CNPG generates the Secret habit-tracker-db-app; its `uri` key is the app's DATABASE_URL.
+# The cluster repo overlay pins the storage class and tunes size and resources.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: habit-tracker-db
+  labels:
+    app.kubernetes.io/part-of: habit-tracker
+spec:
+  instances: 2
+  primaryUpdateStrategy: unsupervised
+  # Same major version as docker-compose.yml.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+
+  bootstrap:
+    initdb:
+      database: habits
+      owner: habits
+
+  storage:
+    size: 1Gi
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 384Mi
+
+  # Spread across hosts (zones) first, then nodes.
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          cnpg.io/cluster: habit-tracker-db
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          cnpg.io/cluster: habit-tracker-db

@@ -41,15 +41,15 @@ export interface BedtimeBand {
   colour: string;
 }
 
-const meal: Rule = { type: "meal", good: 5, ok: 2, bad: -3 };
-const selfCare: Rule = { type: "daily", done: 5, missed: -3 };
-const supplement: Rule = { type: "daily", done: 2, missed: -1 };
+const meal: Rule = { type: "meal", good: 5, ok: 2, bad: -5 };
+const selfCare: Rule = { type: "daily", done: 5, missed: -5 };
+const supplement: Rule = { type: "daily", done: 2, missed: -2 };
 
 export const RULES: Record<string, Rule> = {
   breakfast: meal,
   lunch: meal,
   dinner: meal,
-  gym: { type: "weekly", target: 2, done: 40, missedPerShort: -20 },
+  gym: { type: "weekly", target: 2, done: 30, missedPerShort: -30 },
   padel: { type: "padel", class: 10, game: 10, tournament: 15 },
   tooth_morning: selfCare,
   tooth_evening: selfCare,
@@ -59,20 +59,20 @@ export const RULES: Record<string, Rule> = {
   creatine: supplement,
   magnesium: supplement,
   melatonin: supplement,
-  cat_cleaning: { type: "daily", done: 5, missed: -3 },
-  cat_water: { type: "weekly", target: 2, done: 5, missedPerShort: -3 },
-  cat_walking: { type: "weekly", target: 3, done: 10, missedPerShort: -3 },
+  cat_cleaning: { type: "daily", done: 5, missed: -10 },
+  cat_water: { type: "weekly", target: 2, done: 5, missedPerShort: -5 },
+  cat_walking: { type: "weekly", target: 3, done: 5, missedPerShort: -5 },
   book: { type: "weeklyMinutes", targetMinutes: 120, perMinutes: 5, done: 5, shortStep: 30, missedPerStep: -5 },
-  friend_call: { type: "weekly", target: 4, done: 10, missedPerShort: -5 },
+  friend_call: { type: "weekly", target: 4, done: 5, missedPerShort: -5 },
   bedtime: {
     type: "bedtime",
     bands: [
       { before: "00:00", label: "Before 00:00", xp: 15, colour: "green" },
       { before: "01:00", label: "00:00–00:59", xp: 8, colour: "lightgreen" },
       { before: "02:00", label: "01:00–01:59", xp: 0, colour: "orange" },
-      { before: null, label: "02:00 or later", xp: -5, colour: "red" },
+      { before: null, label: "02:00 or later", xp: -10, colour: "red" },
     ],
-    late: { before: null, label: "Late (no time)", xp: -5, colour: "red" },
+    late: { before: null, label: "Late (no time)", xp: -10, colour: "red" },
   },
 };
 
@@ -104,7 +104,7 @@ export type DailyTarget = (typeof DAILY_TARGETS)[number];
 /** Extra XP when every listed habit is at its best on the same day. */
 export const BONUSES = [
   { id: "all_meals_good", habits: ["breakfast", "lunch", "dinner"], xp: 10 },
-  { id: "all_self_care", habits: ["tooth_morning", "tooth_evening", "face_evening"], xp: 10 },
+  { id: "all_self_care", habits: ["tooth_morning", "tooth_evening", "face_evening"], xp: 5 },
   { id: "all_supplements", habits: ["omega3", "d3", "creatine", "magnesium", "melatonin"], xp: 5 },
 ] as const;
 

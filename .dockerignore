@@ -1,0 +1,21 @@
+# Personal data: never part of an image.
+data
+*.csv
+habits*.json
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+
+node_modules
+dist
+coverage
+*.log
+.git
+.github
+.gitignore
+k8s
+*.md
+Dockerfile
+.dockerignore
