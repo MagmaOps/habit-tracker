@@ -66,9 +66,9 @@ This repo ships an environment-agnostic base in [k8s/base](k8s/base):
 
 - a ConfigMap
 - a CloudNativePG `Cluster` (2 instances)
-- a Deployment (2 replicas)
+- an Argo Rollout (2 replicas, blue-green: a new version waits 30 s behind the `habit-tracker-preview` Service, then takes over)
 - a PodDisruptionBudget
-- a Service
+- the active and preview Services
 - an Ingress with a placeholder host
 
 The database copies and the app pods are spread across hosts first, then nodes.
@@ -94,15 +94,17 @@ The app pod already has the dump tool and the database URL, so no port-forward o
 
 ```sh
 npm run -s db:dump > habits.json        # from the local database
-kubectl -n habit-tracker exec -i deployment/habit-tracker -- node dist/node/server/db/dump-cli.js load < habits.json
+kubectl -n habit-tracker exec -i svc/habit-tracker -- node dist/node/server/db/dump-cli.js load < habits.json
 ```
+
+`kubectl exec` can't target a Rollout, so it goes through the Service, which picks one of the live pods.
 
 Loading into a database that already has entries is refused unless `--replace` is added after `load`. Delete `habits.json` afterwards: it is personal data.
 
 ### Taking a backup
 
 ```sh
-kubectl -n habit-tracker exec deployment/habit-tracker -- node dist/node/server/db/dump-cli.js dump > habits-$(date +%F).json
+kubectl -n habit-tracker exec svc/habit-tracker -- node dist/node/server/db/dump-cli.js dump > habits-$(date +%F).json
 ```
 
 Restore it the same way with `load --replace`. There are no scheduled backups yet. CNPG can run them (`ScheduledBackup`), but it needs S3-compatible storage, and there is none in the lab yet.
