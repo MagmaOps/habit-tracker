@@ -62,7 +62,7 @@ All items once marked "(assumed)" were confirmed or changed on 2026-12-29. See "
 | Mind | Book reading | "+5 min" button, adds up | 120 min a week |
 | Social | Friend call | yes / no | 4x a week |
 | Sleep | Bed time | time typed in the morning from a fitness tracker, saved to that day (the day you woke up); or just "Late" | before 02:00 (was 01:00 to start) |
-| No skill | GT | 1 / 2 / 3, empty = none | none, never affects XP |
+| No skill | GT | 0 / 1 / 2 / 3, empty = none | none, never affects XP |
 
 ### Padel
 
@@ -136,7 +136,7 @@ It is personal data: **never commit it to git**. Add it to .gitignore from the f
 - Data runs from 2026-07-20 to 2026-12-20. Blank days exist: 20-21 Nov, 3-5 Dec, and part of 2 Dec. Later columns are empty.
 - Values: Good/ok/Bad, Yes/No, none, gym 1-5, durations like "0h 26m", bed times like "0:45", "04:10" or "23:20".
 - Old bed times: each sits on the evening's column in the sheet and is imported onto the next day (the day you woke up).
-- GT history has 0 and half values (1.5, 2.5). Keep them as they are; new entries are 1, 2, 3.
+- GT history has 0 and half values (1.5, 2.5). Keep them as they are; new entries are 0, 1, 2, 3.
 - Padel text needs parsing: "Session", "Session x2", "Game x4", "Game + Session", "Ses x2 Game x1", "Class x1 Game x2", "Tournament x2 + Game", "Victory", "Defeat".
   Session = class, Victory and Defeat = one plain game.
 - The Comment row becomes a daily note.

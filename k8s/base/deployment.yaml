@@ -1,16 +1,36 @@
-apiVersion: apps/v1
-kind: Deployment
+# App served as an Argo Rollout with a blue-green strategy, like job-search-lab.
+#   - activeService:  habit-tracker         (what the ingress talks to)
+#   - previewService: habit-tracker-preview (the new version, reachable for a smoke test
+#                                            before promotion)
+# On a new image tag, Rollouts brings up the green ReplicaSet behind the preview service,
+# waits, then flips the active service's selector to green and scales blue down.
+# Requires the Argo Rollouts controller in the cluster (installed via k3s-lab platform).
+#
+# Old and new versions run side by side against the same Postgres for a short while, and
+# the new one migrates on start (advisory lock), so a migration must not break the old one.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: habit-tracker
   labels:
     app: habit-tracker
 spec:
-  # Stateless: all data is in Postgres. Pods that start together take turns on
-  # migrations (advisory lock), so rolling updates are safe.
+  # Stateless: all data is in Postgres.
   replicas: 2
+  revisionHistoryLimit: 3
   selector:
     matchLabels:
       app: habit-tracker
+  strategy:
+    blueGreen:
+      activeService: habit-tracker
+      previewService: habit-tracker-preview
+      # Hold the new version on the preview service for a smoke window, then auto-promote.
+      # Set autoPromotionEnabled: false to require a manual `kubectl argo rollouts promote`.
+      autoPromotionEnabled: true
+      autoPromotionSeconds: 30
+      # Keep the old ReplicaSet for 30s after promotion for an instant rollback.
+      scaleDownDelaySeconds: 30
   template:
     metadata:
       labels:

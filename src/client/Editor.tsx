@@ -87,7 +87,7 @@ export function Editor({ habit, date, value, anchor, onSet, onClose }: EditorPro
               No
             </button>
           )}
-          {(habit.kind === "gym" ? [1, 2, 3, 4, 5] : [1, 2, 3]).map((n) => (
+          {(habit.kind === "gym" ? [1, 2, 3, 4, 5] : [0, 1, 2, 3]).map((n) => (
             <button key={n} className={`btn${value === n ? " selected" : ""}`} onClick={() => set(n)}>
               {n}
             </button>

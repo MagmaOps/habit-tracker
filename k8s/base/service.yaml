@@ -1,7 +1,27 @@
+# Active service: the ingress talks to this. Argo Rollouts flips its selector from blue
+# to green at promotion time. The labels in kustomization.yaml keep includeSelectors: false,
+# since Rollouts rejects a Service whose selector has labels the Rollout's pods don't.
 apiVersion: v1
 kind: Service
 metadata:
   name: habit-tracker
+  labels:
+    app: habit-tracker
+spec:
+  type: ClusterIP
+  selector:
+    app: habit-tracker
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Preview service: points at the new (green) version during a blue-green rollout, so it
+# can be smoke-tested before the active service is switched over.
+apiVersion: v1
+kind: Service
+metadata:
+  name: habit-tracker-preview
   labels:
     app: habit-tracker
 spec:
